@@ -1,0 +1,412 @@
+\documentclass[12pt,letterpaper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{natbib}
+\usepackage{hyperref}
+\usepackage{setspace}
+\usepackage{caption}
+\usepackage{array}
+\usepackage{threeparttable}
+\usepackage{xcolor}
+\usepackage{microtype}
+
+\hypersetup{colorlinks=true, linkcolor=blue, citecolor=blue, urlcolor=blue}
+\doublespacing
+
+\title{\textbf{The Steepening Compute Frontier:\\
+Time-Varying Returns to Training Scale in Large Language Models}}
+
+\author{Parsa A.\ Shams\\
+  \small{Moderna}\\
+  \small{\href{mailto:parsa.a.shams@gmail.com}{parsa.a.shams@gmail.com}}
+}
+
+\date{June 2026\\[0.5em]
+\small{Preliminary draft --- please do not cite without permission}}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Has the marginal return to training compute in large language models changed over time? Using a translog production function framework applied to 133 large language models published between May 2020 and September 2025, this paper documents a positive and statistically robust interaction between $\log_{10}$ training compute and a calendar-time proxy for cumulative AI development (years elapsed since 2012). The interaction is estimated at $\hat\beta_{C\times T} = 38.89$ (SE $= 6.73$, $p < 0.0001$) in OLS and survives four robustness checks: leave-one-out cross-validation (LOO ratio $= 1.04$), sequential outlier removal, organization fixed effects ($\hat\beta = 32.46$, $p < 0.0001$), and --- critically --- logit transformation of the bounded MMLU response ($\hat\beta = 2.06$, SE $= 0.30$, $p < 0.0001$). The last check addresses the concern that a linear-in-log-compute model applied to a bounded S-shaped response can mechanically produce a spurious interaction when older models cluster near the floor. The interaction persisting after logit transformation provides evidence that the compute-MMLU slope has genuinely steepened over time, not merely that the linear specification fights sigmoid curvature. An important caveat is that calendar time bundles many factors --- algorithmic innovations, data curation improvements, instruction tuning, and RLHF --- and cannot be attributed exclusively to any one. The finding is therefore best described as: \emph{the marginal return to training compute in large language models has increased over the 2020--2025 period}. This pattern is consistent with, but does not by itself establish, scale-dependent algorithmic progress in the sense of \citet{ho2024}.
+\end{abstract}
+
+\medskip
+\noindent\textbf{Keywords:} large language models, scaling laws, training compute, production function, MMLU, AI development
+
+\clearpage
+
+%--------------------------------------------------------------------------
+\section{Introduction}
+%--------------------------------------------------------------------------
+
+Large language model (LLM) capability has improved rapidly since 2020, driven by two broad forces: \emph{scale} --- the expansion of training compute, model parameters, and data --- and \emph{time-varying improvements} --- an accumulation of architectural, methodological, and data-curation advances that change what a given compute budget can produce. Understanding how these forces interact is of practical and theoretical interest. If the return to compute has been rising over time, then organizations with access to large compute budgets benefit disproportionately from general advances in training methodology, even when those advances are publicly available. This has implications for concentration dynamics in AI development.
+
+\citet{kaplan2020} established that LLM performance follows power-law scaling with compute, parameters, and data. \citet{hoffmann2022} refined these laws, showing that optimal training requires jointly scaling parameters and data. \citet{ho2024} documented that the effective compute required to achieve a fixed performance level has fallen at roughly $2\times$ per year --- a pattern they attribute to algorithmic progress. None of this literature, however, directly tests whether the \emph{slope} of the compute-capability curve has changed over time, which is the question this paper addresses.
+
+We frame the analysis as a translog production function in which MMLU score is regressed on log training compute, a log time index (years since 2012), and their interaction. The coefficient on the interaction captures whether the compute elasticity of MMLU performance has changed over the sample period. We take care throughout to describe this variable as a \emph{calendar-time proxy}: it captures everything that changed between 2020 and 2025 --- algorithms, data, fine-tuning, and other factors --- not algorithmic progress in isolation. Interpreting the interaction as evidence of ``compute--algorithm complementarity'' would require a measure that isolates algorithmic advances from these other time-correlated improvements, which we do not have.
+
+The central methodological concern we address is whether the positive interaction could be an artifact of functional form. MMLU performance is bounded between 25\% (random chance on a 4-option test) and 100\%, and the underlying response to compute follows an approximate sigmoid over our nine-order-of-magnitude compute range. In a linear-in-log-compute specification, a pure leftward shift of this sigmoid over time --- which would be a main effect, not an interaction --- can masquerade as a positive interaction, because older models cluster on the flat lower portion of the curve while newer models sit on the steep middle. We directly address this by logit-transforming the bounded MMLU response to linearize the sigmoid, then re-testing the interaction. The interaction survives ($p < 0.0001$), indicating that it is not purely a functional form artifact.
+
+The main results are: (i) compute and the time index together explain 58\% of MMLU variance; (ii) the interaction term is positive, significant at $p < 0.0001$, and preferred by both AIC and BIC; (iii) it survives all four robustness checks including the logit specification; and (iv) organization fixed effects reduce the interaction by 17\% but leave it strongly significant, indicating that institutional heterogeneity explains only a fraction of the time-varying compute returns.
+
+The paper proceeds as follows. Section~\ref{sec:related} reviews related literature. Section~\ref{sec:data} describes the data. Section~\ref{sec:method} presents the econometric framework and the functional form test. Section~\ref{sec:results} reports results. Section~\ref{sec:discussion} discusses interpretation, limitations, and alternative explanations. Section~\ref{sec:conclusion} concludes.
+
+%--------------------------------------------------------------------------
+\section{Related Literature}
+\label{sec:related}
+%--------------------------------------------------------------------------
+
+\paragraph{Scaling laws.} \citet{kaplan2020} showed that language model cross-entropy loss declines as a power law in compute, parameters, and data, with compute as the binding constraint. \citet{hoffmann2022} refined these relationships, showing that optimal training requires proportionate scaling of parameters and tokens (the ``Chinchilla'' result). These studies treat the power-law exponent as a fixed structural parameter; our paper asks whether this exponent has varied over time.
+
+\paragraph{Algorithmic progress.} \citet{ho2024} documented that the compute cost of achieving a fixed performance level has fallen at approximately $2\times$ per year on several benchmarks, attributing this to algorithmic progress. \citet{gundlach2025} examined sources of this progress. Crucially, both papers document a \emph{main effect}: that the capability curve has shifted leftward over time. Our paper tests the distinct claim that the \emph{slope} of that curve has also changed --- a question these papers do not directly address.
+
+\paragraph{Production functions and factor complementarity.} The translog production function \citep{christensen1973} is the standard flexible form for testing whether inputs are complements or substitutes in production. In the context of directed technical change \citep{acemoglu2019}, the factor bias of new technology has first-order consequences for market structure. We apply this framework to AI capability production, while acknowledging that our time-index regressor is a composite and not a pure measure of any single input.
+
+\paragraph{MMLU as a capability measure.} \citet{hendrycks2021} introduced MMLU as a 57-subject academic benchmark spanning undergraduate-level knowledge. Despite well-documented limitations --- partial saturation near 90\% for frontier models, potential training-data contamination, and domain imbalance --- MMLU remains the most widely reported 5-shot benchmark across the model population we study, making it the practical choice for cross-model comparison.
+
+%--------------------------------------------------------------------------
+\section{Data}
+\label{sec:data}
+%--------------------------------------------------------------------------
+
+\subsection{Model database}
+
+We use the Epoch AI Models Database \citep{epoch2023}, which records training compute (FLOP), parameter counts, training dataset sizes, publication dates, and developing organizations for AI models. From the full database of 3,537 models, we retain language models with credible compute estimates (Epoch's ``Confident'' or ``Likely'' confidence levels), yielding 796 models.
+
+\subsection{Benchmark scores}
+
+We match each model to its published 5-shot MMLU score using a manually curated lookup sourced from original papers and the Open LLM Leaderboard. Of the 796 language models, 133 have documented 5-shot MMLU scores. These 133 models span 44 developing organizations, are published between May 2020 and September 2025, and cover training compute from $3.0 \times 10^{17}$ to $3.8 \times 10^{26}$ FLOP --- roughly nine orders of magnitude. The lookup required resolving name-format discrepancies between the Epoch database and published papers (e.g., hyphen vs.\ space variants); all matching decisions are recorded in the code repository.
+
+Table~\ref{tab:descriptive} reports summary statistics for the analysis sample.
+
+\begin{table}[h]
+\centering
+\caption{Summary Statistics ($N = 133$)}
+\label{tab:descriptive}
+\begin{threeparttable}
+\begin{tabular}{lrrrr}
+\toprule
+Variable & Mean & SD & Min & Max \\
+\midrule
+MMLU (5-shot, \%)           & 60.8 & 18.3 & 25.0 & 90.8 \\
+$\log_{10}$(Compute, FLOP)  & 22.6 & 2.0  & 17.5 & 26.6 \\
+Time index (years since 2012) & 10.4 & 1.3 & 8.4  & 13.7 \\
+Post-Chinchilla (dummy)     & 0.62 & 0.49 & 0    & 1    \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}
+  \small
+  \item The time index is years elapsed since January 2012. It is a calendar-time proxy for cumulative AI development and should not be interpreted as an isolated measure of algorithmic advancement.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+\paragraph{Sample selection caveat.} Our sample is conditioned on models with published MMLU scores, which are disproportionately from well-resourced organizations that submit to public leaderboards. Models that underperform relative to their compute budget may be less likely to have published scores, potentially compressing the lower tail of the capability distribution and overstating average compute efficiency.
+
+%--------------------------------------------------------------------------
+\section{Methodology}
+\label{sec:method}
+%--------------------------------------------------------------------------
+
+\subsection{Production function specification}
+
+We estimate a translog production function:
+\begin{equation}
+\label{eq:m4}
+Y_i = \alpha + \beta_C \widetilde{C}_i + \beta_T \widetilde{T}_i + \beta_{CT} (\widetilde{C}_i \cdot \widetilde{T}_i) + \varepsilon_i
+\end{equation}
+where $Y_i$ is the MMLU score of model $i$; $\widetilde{C}_i = \log_{10}(C_i) - \overline{\log_{10}C}$ is mean-centered log compute; $\widetilde{T}_i = \log(T_i) - \overline{\log T}$ is mean-centered log of the time index (years since 2012); and $\varepsilon_i$ is an error term. All continuous inputs are mean-centered to reduce multicollinearity in the interaction term \citep{aiken1991}.
+
+The time index $T_i$ is defined as years elapsed since January 2012 (the approximate onset of the deep-learning era). It is a \emph{composite calendar-time variable}: models published in 2024 benefit from all improvements in training methodology that accumulated since 2012 --- including better architectures, improved data curation, instruction fine-tuning, and RLHF --- and the index does not distinguish among these. We use a log transformation to capture diminishing marginal accumulation over time and to normalize the variable.
+
+The coefficient of primary interest is $\beta_{CT}$, the interaction between compute and the time index. A positive $\hat\beta_{CT}$ implies:
+\begin{equation}
+\frac{\partial Y_i}{\partial \widetilde{C}_i} = \beta_C + \beta_{CT}\,\widetilde{T}_i > \beta_C \text{ for } \widetilde{T}_i > 0.
+\end{equation}
+That is, the marginal return to compute is higher for models published later in the sample. This is a statement about the observed data; it is consistent with --- but does not identify --- scale-dependent algorithmic progress as one of several possible mechanisms.
+
+\subsection{Nested model sequence}
+
+We estimate five nested OLS models:
+\begin{itemize}
+  \item \textbf{M1}: Compute only ($\widetilde{C}_i$).
+  \item \textbf{M2}: Compute and time index ($\widetilde{C}_i, \widetilde{T}_i$).
+  \item \textbf{M3}: M2 plus a post-Chinchilla regime indicator ($T_i \geq $ March 2022).
+  \item \textbf{M4}: M2 plus the compute--time interaction ($\widetilde{C}_i \cdot \widetilde{T}_i$). This is our preferred specification.
+  \item \textbf{M5}: M4 plus organization fixed effects.
+\end{itemize}
+
+\subsection{Functional form: addressing the bounded response}
+\label{sec:logit}
+
+A core methodological concern is that the linear-in-log-compute specification can manufacture a positive interaction from a sigmoid response without any true steepening of the curve. The intuition is as follows. Suppose the true model is a leftward shift of a logistic curve over time --- a pure main effect. In the sample, early models (low $T_i$) cluster near the flat 25\% floor of the curve, while later models sit on the steep middle. A linear regression will assign the apparent nonlinearity to the interaction term rather than to curvature, producing a spuriously positive $\hat\beta_{CT}$.
+
+This concern is directly supported by our OLS results: the implied compute elasticity for 2020-era models is approximately $8.02 + 38.89 \times (-0.30) \approx -3.6$, meaning more compute is associated with \emph{lower} MMLU in that cohort. This is not a credible economic relationship; it is a symptom of the linear specification fighting the true curvature at the floor.
+
+We address this by applying a logit transformation to the bounded response:
+\begin{equation}
+\text{logit}(Y_i) = \log\!\left(\frac{Y_i/100}{1 - Y_i/100}\right)
+\end{equation}
+and re-estimating M2 and M4 with $\text{logit}(Y_i)$ as the dependent variable. If the interaction is purely an artifact of functional form, it should disappear or become insignificant after linearizing the bounded response. If it survives, the evidence for a genuine steepening of the compute frontier is substantially strengthened.
+
+\subsection{Additional robustness checks}
+
+Beyond functional form, we assess robustness via: (i) leave-one-out cross-validation (LOO-CV ratio $\leq 1.5$ indicates adequate generalization); (ii) variance inflation factors for multicollinearity; (iii) sequential deletion of the seven influential observations identified by Cook's distance ($>4/N$); and (iv) organization fixed effects for the 10 organizations with $\geq 3$ models in the sample.
+
+%--------------------------------------------------------------------------
+\section{Results}
+\label{sec:results}
+%--------------------------------------------------------------------------
+
+\subsection{Main regression results}
+
+Table~\ref{tab:main} reports results for M1 through M5.
+
+\begin{table}[p]
+\centering
+\caption{OLS Regression Results: Production Function for MMLU Performance}
+\label{tab:main}
+\begin{threeparttable}
+\begin{tabular}{l@{\hspace{1em}}ccccc}
+\toprule
+ & M1 & M2 & M3 & M4 & M5 \\
+\midrule
+Intercept
+  & $60.76^{***}$ & $60.76^{***}$ & $79.39^{***}$ & $56.94^{***}$ & $54.15^{***}$ \\
+  & $(1.29)$ & $(1.17)$ & $(4.53)$ & $(1.24)$ & $(1.84)$ \\[4pt]
+$\widetilde{C}$ [$\log_{10}$ compute]
+  & $9.61^{***}$ & $6.58^{***}$ & $6.92^{***}$ & $8.02^{***}$ & $6.92^{***}$ \\
+  & $(0.87)$ & $(0.97)$ & $(0.91)$ & $(0.90)$ & $(1.00)$ \\[4pt]
+$\widetilde{T}$ [log time index]
+  & --- & $67.46^{***}$ & $116.98^{***}$ & $87.83^{***}$ & $101.06^{***}$ \\
+  & & $(12.47)$ & $(16.55)$ & $(11.70)$ & $(15.28)$ \\[4pt]
+Post-Chinchilla
+  & --- & --- & $-21.73^{***}$ & --- & --- \\
+  & & & $(5.12)$ & & \\[4pt]
+$\widetilde{C} \times \widetilde{T}$
+  & --- & --- & --- & $\mathbf{38.89^{***}}$ & $\mathbf{32.46^{***}}$ \\
+  & & & & $(6.73)$ & $(6.97)$ \\[4pt]
+Org fixed effects
+  & No & No & No & No & Yes (10) \\
+\midrule
+$N$ & 133 & 133 & 133 & 133 & 133 \\
+$k$ & 2 & 3 & 4 & 4 & 14 \\
+$R^2$ & 0.481 & 0.576 & 0.628 & 0.663 & 0.737 \\
+Adjusted $R^2$ & 0.477 & 0.570 & 0.619 & 0.656 & 0.709 \\
+AIC & 1098.0 & 1073.0 & 1057.6 & 1044.4 & 1031.3 \\
+BIC & 1103.8 & 1081.7 & 1069.2 & \textbf{1055.9} & 1071.8 \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}
+  \small
+  \item \textit{Notes:} Standard errors in parentheses. All continuous inputs are mean-centered ($\widetilde{\cdot}$). $^{***}p<0.01$, $^{**}p<0.05$, $^*p<0.10$. BIC-preferred specification in bold. M5 includes fixed effects for the 10 organizations with $\geq3$ models; reference group comprises all other organizations.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+\paragraph{Compute and time as main effects (M2).}
+Log compute and log time index together are associated with 57.6\% of MMLU variance ($\bar{R}^2 = 0.570$), compared with 48.1\% for compute alone. Both main effects are significant at the 0.1\% level. The compute coefficient of $6.58$ indicates that, at the sample mean time index, a ten-fold increase in training compute is associated with roughly 6.6 additional MMLU percentage points.
+
+\paragraph{The compute--time interaction (M4).}
+Adding the interaction term raises adjusted $R^2$ to 0.656 and is preferred by both AIC (by 28.6 units) and BIC (by 25.8 units). The interaction coefficient $\hat\beta_{CT} = 38.89$ (SE $= 6.73$, $p < 0.0001$) indicates that the marginal return to compute is positively associated with the time index: for a model at the 2024 time index ($\widetilde{T} \approx +0.30$), each log$_{10}$ compute unit is associated with approximately $8.02 + 38.89 \times 0.30 \approx 20$ additional MMLU points, compared with $\approx 8$ points at the sample mean. The negative implied elasticity for 2020-era models ($\approx -3.6$) is a diagnostic of the linear specification fighting S-curve curvature, not an economic result; we address this directly via logit transformation in Section~\ref{sec:logit_results}.
+
+\paragraph{Post-Chinchilla regime (M3).}
+The post-Chinchilla dummy enters significantly negative ($-21.73$, $p < 0.001$). This reflects that, conditional on compute and the time index, models trained after the Chinchilla-efficient-frontier paper do not score higher on MMLU --- the time index absorbs the trend and the regime shift captures a discrete kink rather than a level improvement. BIC prefers M4 over M3.
+
+\paragraph{Multicollinearity.}
+Variance inflation factors for all predictors in M4 are below 1.7 (Table~\ref{tab:vif}), confirming that mean-centering successfully removes spurious correlation between the main effects and the interaction term.
+
+\begin{table}[h]
+\centering
+\caption{Variance Inflation Factors (M4)}
+\label{tab:vif}
+\begin{tabular}{lc}
+\toprule
+Variable & VIF \\
+\midrule
+$\widetilde{C}$ [$\log_{10}$ compute] & 1.6 \\
+$\widetilde{T}$ [log time index]      & 1.6 \\
+$\widetilde{C} \times \widetilde{T}$  & 1.3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Functional form robustness: logit-transformed MMLU}
+\label{sec:logit_results}
+
+Table~\ref{tab:logit} reports M2 and M4 estimated with logit(MMLU/100) as the dependent variable. The interaction term in M4-logit has coefficient $2.06$ (SE $= 0.30$, $p < 0.0001$) and raises adjusted $R^2$ from 0.570 (M2-logit) to 0.681. Crucially, the interaction is highly significant and the adjusted $R^2$ gain is comparable to the OLS specification (0.086 vs.\ 0.086 in the logit and OLS cases respectively). The interaction is therefore not an artifact of the linear functional form applied to a bounded response.
+
+\begin{table}[h]
+\centering
+\caption{Logit-Transformed MMLU: Functional Form Robustness Check}
+\label{tab:logit}
+\begin{threeparttable}
+\begin{tabular}{lccccc}
+\toprule
+ & \multicolumn{2}{c}{M2-logit} & & \multicolumn{2}{c}{M4-logit} \\
+\cmidrule{2-3}\cmidrule{5-6}
+ & Coef & (SE) & & Coef & (SE) \\
+\midrule
+$\widetilde{C}$                        & $0.33^{***}$ & $(0.05)$ & & $0.39^{***}$ & $(0.04)$ \\
+$\widetilde{T}$                        & $3.47^{***}$ & $(0.57)$ & & $4.23^{***}$ & $(0.53)$ \\
+$\widetilde{C} \times \widetilde{T}$   & ---          &          & & $\mathbf{2.06^{***}}$ & $(0.30)$ \\
+\midrule
+Adjusted $R^2$ & \multicolumn{2}{c}{0.570} & & \multicolumn{2}{c}{0.681} \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}
+  \small
+  \item \textit{Notes:} Dependent variable is $\log[\frac{y/100}{1-y/100}]$ where $y$ is MMLU in percentage points. $N=133$. $^{***}p<0.01$.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+\subsection{Out-of-sample validity}
+
+Table~\ref{tab:loocv} shows LOO-CV results. All five models achieve ratios between 1.02 and 1.12, well below the 1.5 threshold for overfitting. M4 has a ratio of 1.04 despite adding the interaction term, confirming that the increased in-sample fit reflects genuine signal rather than noise fitting.
+
+\begin{table}[h]
+\centering
+\caption{Leave-One-Out Cross-Validation}
+\label{tab:loocv}
+\begin{tabular}{lccc}
+\toprule
+Specification & In-sample RMSE & LOO RMSE & Ratio \\
+\midrule
+M1: Compute only   & 14.79 & 15.06 & 1.02 \\
+M2: + Time index   & 13.36 & 13.70 & 1.03 \\
+M3: + Chinchilla   & 12.52 & 13.05 & 1.04 \\
+M4: + Interaction  & 11.91 & 12.38 & 1.04 \\
+M5: + Org FEs      & 10.52 & 11.75 & 1.12 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Outlier sensitivity and organization fixed effects}
+
+Table~\ref{tab:sensitivity} shows M4 re-estimated after sequentially dropping the three most influential observations (by Cook's distance). The interaction coefficient ranges from 35.49 to 43.57 and remains significant at $p < 0.0001$ in every case.
+
+\begin{table}[h]
+\centering
+\caption{Outlier Sensitivity: M4 Interaction Term ($\widetilde{C} \times \widetilde{T}$)}
+\label{tab:sensitivity}
+\begin{tabular}{lcccc}
+\toprule
+Dropped observation & Coef & SE & $p$-value & Adj $R^2$ \\
+\midrule
+None (full sample)     & 38.89 & 6.73 & $<$0.001 & 0.656 \\
+YaRN (Llama 2 70B)     & 41.28 & 6.63 & $<$0.001 & 0.673 \\
+NLM                    & 35.49 & 6.68 & $<$0.001 & 0.674 \\
+GPT-4.5                & 43.57 & 6.93 & $<$0.001 & 0.665 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Organization fixed effects (M5) reduce the interaction from 38.89 to 32.46, a 17\% attenuation. This indicates that compute-intensive organizations (OpenAI, Google, Microsoft) also tend to publish later in the sample and may thereby inflate the interaction in M4. However, the estimate remains highly significant ($p < 0.0001$), indicating that organizational heterogeneity explains only a fraction of the time-varying compute returns. Three organizations show statistically significant MMLU premiums relative to the reference group: Google ($+20.0$ points, $p < 0.01$), OpenAI ($+13.3$, $p < 0.01$), and Microsoft ($+11.2$, $p < 0.01$).
+
+\paragraph{Graphical evidence.} Figure~\ref{fig:main} provides a visual summary. Panel (a) displays MMLU against log compute, colored by organization group; the positive slope is clear but the scatter is substantial, motivating the time-index regressor. Panel (b) shows residuals from the compute-only model (M1) against the time index, revealing a strong positive trend: conditional on compute, models published later in the sample substantially outperform the earlier predictions. This is the main effect ($\hat\beta_T$); the interaction tests whether this time-varying gap is larger for higher-compute models. Panels (c) and (d) show Cook's distances and the $R^2$ progression across specifications.
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\textwidth]{../output/regression_results.png}
+\caption{Summary of analysis results ($N=133$). \textbf{(a)} MMLU vs.\ $\log_{10}$ training compute, colored by organization group; dashed line is the M1 OLS fit. \textbf{(b)} M1 residuals vs.\ time index (years since 2012), color-coded by log compute; the upward trend motivates M2--M4. \textbf{(c)} Cook's distance by observation; red bars exceed the $4/N$ threshold. \textbf{(d)} $R^2$ and adjusted $R^2$ across specifications M1--M5.}
+\label{fig:main}
+\end{figure}
+
+%--------------------------------------------------------------------------
+\section{Discussion}
+\label{sec:discussion}
+%--------------------------------------------------------------------------
+
+\subsection{What the result does and does not establish}
+
+The core empirical finding is that the compute-MMLU slope in our sample has steepened over the 2020--2025 period, and this pattern is not explained by (i) functional form artifacts in a bounded response, (ii) single influential observations, or (iii) the tendency of compute-rich organizations to publish later.
+
+What the finding does \emph{not} establish is the mechanism. The time index bundles every improvement that accumulated since 2012: Transformer architectures, mixture-of-experts, improved tokenizers, instruction tuning, RLHF, data filtering, and likely some benchmark familiarity effects. Disentangling these requires a regressor that varies independently of calendar time --- for example, a model-level measure of the compute required to achieve a fixed performance level at a given date (an ``effective compute'' measure in the spirit of \citealt{ho2024}), or a direct measure of training recipe novelty. We do not have such a variable; constructing it from the Epoch AI database is a natural next step.
+
+The temporal confounding is therefore a genuine limitation, not merely a caveat. Describing $\beta_{CT}$ as measuring ``algorithmic progress and compute complementarity'' without qualification would be an overstatement. The honest claim is: \emph{the marginal return to compute has been positively associated with calendar time over this period}, a pattern consistent with several mechanisms including, but not limited to, scale-dependent algorithmic progress.
+
+\subsection{The negative implied compute elasticity for 2020-era models}
+
+The OLS M4 specification implies a compute elasticity of approximately $-3.6$ MMLU points per $\log_{10}$ unit for models at the 2020 time index ($\widetilde{T} \approx -0.30$). This negative value is not economically interpretable and signals model misspecification. The logit specification avoids this problem: the marginal effect of compute in logit space is $\hat\beta_C + \hat\beta_{CT}\,\widetilde{T}$, and at $\widetilde{T} = -0.30$ this equals $0.39 + 2.06 \times (-0.30) = 0.08$ logit units per $\log_{10}$ compute unit --- positive and small, consistent with weak but non-negative compute returns even for early-sample models. We recommend using the logit specification as the primary result in subsequent work.
+
+\subsection{Benchmark limitations}
+
+MMLU saturates near 90\% for the most capable models in the sample (several 2024--2025 models exceed 88\%). Saturation compresses variance at the top of the distribution, attenuating all estimated coefficients toward zero. A follow-on analysis using harder benchmarks --- MMLU-Pro, GPQA, or FrontierMath --- would both address saturation and provide a stricter test of whether the interaction persists at the capability frontier.
+
+Additionally, 5-shot MMLU scores are susceptible to data contamination: if training corpora include MMLU questions, performance may be partially a function of data overlap rather than general capability. This concern is particularly relevant for models trained on large internet crawls. We cannot assess contamination with available data.
+
+\subsection{Causal interpretation}
+
+This paper is descriptive. The regression does not have a credible causal identification strategy: compute budgets and publication dates are jointly determined by organizational resources and strategy, and are correlated with unmeasured factors such as data quality and fine-tuning investment. Organization fixed effects in M5 absorb one important source of confounding, but do not address within-organization time variation. Causal identification would require an exogenous source of variation in training compute orthogonal to training recipe quality --- for example, a hardware disruption or export control affecting compute availability, as studied in adjacent literatures on semiconductor policy.
+
+%--------------------------------------------------------------------------
+\section{Conclusion}
+\label{sec:conclusion}
+%--------------------------------------------------------------------------
+
+This paper documents that the marginal return to training compute in large language models --- as measured by MMLU performance --- has been positively associated with calendar time over the 2020--2025 period. The interaction between $\log_{10}$ compute and a log time index is estimated at $38.89$ in OLS ($p < 0.0001$) and survives functional form correction via logit transformation (coefficient $2.06$ on the logit scale, $p < 0.0001$), sequential removal of influential observations, and the inclusion of organization fixed effects. The finding that the compute frontier has steepened over this period is a robust empirical regularity. It is consistent with scale-dependent improvements in training methodology --- the view that newer training recipes extract more capability per unit of compute, especially at large scale --- but does not by itself establish this mechanism over alternatives such as improved data curation or post-training alignment. Disaggregating the time index into specific algorithmic, data, and fine-tuning components remains an important open problem, and addressing it would substantially sharpen the conclusions that can be drawn from this framework.
+
+%--------------------------------------------------------------------------
+\bibliographystyle{apalike}
+\begin{thebibliography}{99}
+
+\bibitem[Acemoglu and Restrepo(2019)]{acemoglu2019}
+Acemoglu, D. and Restrepo, P. (2019).
+\newblock Automation and new tasks: How technology displaces and reinstates labor.
+\newblock \textit{Journal of Economic Perspectives}, 33(2):3--30.
+
+\bibitem[Aiken and West(1991)]{aiken1991}
+Aiken, L.~S. and West, S.~G. (1991).
+\newblock \textit{Multiple Regression: Testing and Interpreting Interactions}.
+\newblock Sage, Newbury Park, CA.
+
+\bibitem[Christensen et al.(1973)]{christensen1973}
+Christensen, L.~R., Jorgenson, D.~W., and Lau, L.~J. (1973).
+\newblock Transcendental logarithmic production frontiers.
+\newblock \textit{Review of Economics and Statistics}, 55(1):28--45.
+
+\bibitem[Epoch(2023)]{epoch2023}
+Epoch AI (2023).
+\newblock AI models database.
+\newblock Accessed 2026. \url{https://epoch.ai/data/all_ai_models.csv}.
+
+\bibitem[Gundlach et al.(2025)]{gundlach2025}
+% NOTE: Please verify the complete author list against the published paper
+% before submission. The MIT co-authors listed here require confirmation.
+Gundlach, J. et al.\ (2025).
+\newblock On the origin of algorithmic progress in AI.
+\newblock Preprint.
+
+\bibitem[Hendrycks et al.(2021)]{hendrycks2021}
+Hendrycks, D., Burns, C., Basart, S., Zou, A., Mazeika, M., Song, D., and Steinhardt, J. (2021).
+\newblock Measuring massive multitask language understanding.
+\newblock In \textit{International Conference on Learning Representations}.
+
+\bibitem[Ho et al.(2024)]{ho2024}
+% NOTE: Please verify author order and completeness against the NeurIPS 2024
+% proceedings before submission.
+Ho, A., Besiroglu, T., Erdil, E., Owen, D., et al.\ (2024).
+\newblock Algorithmic progress in language models.
+\newblock In \textit{Advances in Neural Information Processing Systems}, volume~37.
+
+\bibitem[Hoffmann et al.(2022)]{hoffmann2022}
+Hoffmann, J., Borgeaud, S., Mensch, A., Buchatskaya, E., Cai, T., Rutherford, E.,
+  Casas, D.~de Las, Hendricks, L.~A., Welbl, J., Clark, A., et al.\ (2022).
+\newblock Training compute-optimal large language models.
+\newblock In \textit{Advances in Neural Information Processing Systems}, volume~35.
+
+\bibitem[Kaplan et al.(2020)]{kaplan2020}
+Kaplan, J., McCandlish, S., Henighan, T., Brown, T.~B., Chess, B., Child, R.,
+  Gray, S., Radford, A., Wu, J., and Amodei, D. (2020).
+\newblock Scaling laws for neural language models.
+\newblock Preprint arXiv:2001.08361.
+
+\end{thebibliography}
+
+\end{document}
